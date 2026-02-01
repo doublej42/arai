@@ -35,6 +35,7 @@ namespace PassthroughCameraSamples.MultiObjectDetection
             StartCoroutine(UpdateSpatialAnchor());
             OVRManager.TrackingLost += OnTrackingLost;
             OVRManager.TrackingAcquired += OnTrackingAcquired;
+            Debug.Log("DetectionManager Awake completed.");
         }
 
         private void OnDestroy()
@@ -62,6 +63,7 @@ namespace PassthroughCameraSamples.MultiObjectDetection
                 // Press A button to spawn 3d markers
                 if (OVRInput.GetUp(m_actionButton))
                 {
+                    Debug.Log("Action button pressed: Spawning detected objects markers.");
                     SpawnCurrentDetectedObjects();
                 }
             }
@@ -69,6 +71,7 @@ namespace PassthroughCameraSamples.MultiObjectDetection
             // Press B button to clean all markers
             if (OVRInput.GetDown(OVRInput.RawButton.B))
             {
+                Debug.Log("B button pressed: Cleaning all markers.");
                 CleanMarkers();
             }
         }
@@ -212,13 +215,14 @@ namespace PassthroughCameraSamples.MultiObjectDetection
         private void SpawnCurrentDetectedObjects()
         {
             var newCount = 0;
+            Debug.Log($"Spawning detected objects markers. Current count: {m_uiInference.m_boxDrawn.Count}");
             foreach (SentisInferenceUiManager.BoundingBoxData box in m_uiInference.m_boxDrawn)
             {
                 if (!HasExistingMarkerInBoundingBox(box))
                 {
                     var marker = Instantiate(m_spawnMarker, box.BoxRectTransform.position, box.BoxRectTransform.rotation, m_uiInference.ContentParent);
                     marker.GetComponent<DetectionSpawnMarkerAnim>().SetYoloClassName(box.ClassName);
-
+                    Debug.Log($"Placing marker for detected object: {box.ClassName}");
                     m_spawnedEntities.Add(marker);
                     newCount++;
                 }

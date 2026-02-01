@@ -39,6 +39,11 @@ namespace PassthroughCameraSamples.MultiObjectDetection
         private void Awake()
         {
             var model = ModelLoader.Load(m_sentisModel);
+            Debug.Log($"Model input[0] name={model.inputs[0].name} shape={model.inputs[0].shape}");
+            foreach (var o in model.outputs)
+            {
+                Debug.Log($"Model output: {o.name}");
+            }
             var inputShape = model.inputs[0].shape;
             m_inputSize = new Vector2Int(inputShape.Get(2), inputShape.Get(3));
             m_engine = new Worker(model, m_backend);
@@ -77,7 +82,7 @@ namespace PassthroughCameraSamples.MultiObjectDetection
 
             // Run inference with an empty image to load the model in the memory. The first inference blocks the main thread for a long time, so we're doing it on the app launch
             Texture tempTexture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-            var textureTransform = new TextureTransform().SetDimensions(tempTexture.width, tempTexture.height, 3);
+            var textureTransform = new TextureTransform();
             using var input = new Tensor<float>(new TensorShape(1, 3, inputShape.Get(2), inputShape.Get(3)));
             TextureConverter.ToTensor(tempTexture, input, textureTransform);
             worker.Schedule(input);
@@ -91,6 +96,8 @@ namespace PassthroughCameraSamples.MultiObjectDetection
 
         private IEnumerator RunInference()
         {
+            
+            Debug.LogWarning("Starting inference run.");
             if (!m_cameraAccess.IsPlaying)
             {
                 yield break;
@@ -110,12 +117,29 @@ namespace PassthroughCameraSamples.MultiObjectDetection
             Texture targetTexture = m_cameraAccess.GetTexture();
 
             // Convert the texture to a Tensor and schedule the inference
-            var textureTransform = new TextureTransform().SetDimensions(targetTexture.width, targetTexture.height, 3);
+            //var textureTransform = new TextureTransform();
+            Debug.Log("Sizes: " + m_inputSize.x + " , " + m_inputSize.y);
             using var input = new Tensor<float>(new TensorShape(1, 3, m_inputSize.x, m_inputSize.y));
-            TextureConverter.ToTensor(targetTexture, input, textureTransform);
-
+            TextureConverter.ToTensor(targetTexture, input);
+            Debug.Log("Texture converted to Tensor. About to Schedule");
+           
+            if (m_engine == null) { Debug.LogError("Worker (m_engine) is null"); yield break; }
+            if (m_sentisModel == null) { Debug.LogError("ModelAsset not assigned"); yield break; }
+            if (targetTexture == null) { Debug.LogError("Camera texture is null"); yield break; }
             // Schedule all model layers
-            m_engine.Schedule(input);
+            //m_engine.Schedule(input);
+
+            try
+            {
+                m_engine.Schedule(input);
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError($"Schedule failed. backend={m_backend}, input={input.shape}, tex={targetTexture.width}x{targetTexture.height}: {ex}");
+                yield break;
+            }
+
+            Debug.Log("Scheduled");
 
             // Get the results. ReadbackAndCloneAsync waits for all layers to complete before returning the result
             var boxesAwaiter = (m_engine.PeekOutput(0) as Tensor<float>).ReadbackAndCloneAsync().GetAwaiter();
